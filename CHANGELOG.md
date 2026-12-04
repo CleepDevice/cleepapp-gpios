@@ -1,5 +1,25 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- Update gpio on an **output** no longer starts an input watcher (pin was polled incorrectly after edit)
+- `turn_on` / `turn_off` events include `on` like input callbacks (matches `EVENT_PARAMS`)
+- Add dialog: require a selected pin (name alone could submit `gpio: null`)
+- `$q.all` after add/update/delete now reloads config **and** devices (was called with two args instead of an array)
+- Dialog: remove duplicate dead `gpios-pins-component` + debug `{{$ctrl.config.raspi_gpios}}` leftover
+- Pin picker: consistent selection keys, null-safe pin data, deregister `refresh-gpios` / devices watchers on destroy
+- Empty devices list clears the UI (no stale rows)
+
+### Changed
+
+- Tooling parity with mandatory apps: `pyproject.toml` (black/isort), `.pre-commit-config.yaml`, `.codacy.yml`, leaner `.gitignore`, pytest warning filter
+- Install scripts: `postinst.json` / `postuninst.json` (pip `RPi.GPIO==0.7.1`); drop legacy `.sh`
+- Module URLs point to `CleepDevice/cleepapp-gpios`; typo `ouputs` → `outputs`
+- Remove unused legacy `gpio.widget.js` / `.html` (widgets come from `desc.json`)
+- Dialog: Cancel action + clearer validation toasts
+
 ## [1.3.0] - 2025-11-11
 
 ### Fixed
@@ -23,7 +43,7 @@
 ### Changed
 - Migrate to Cleep components
 
-## [1.1.3] - 2021-07-31
+## [1.1.3] - 2021-07-31
 
 ### Changed
 - Frontend service doesn't have to catch update events
@@ -54,6 +74,5 @@
 
 ## [1.0.0] - 2019-02-16
 
-### Changed
+### Changed
 - First release
-

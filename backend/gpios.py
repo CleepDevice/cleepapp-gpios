@@ -1,39 +1,35 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from threading import Thread
 import logging
 import time
+from threading import Thread
+
 import uptime
-
-# pylint: disable=no-name-in-module
-from RPi.GPIO import (
-    LOW as GPIO_LOW,
-    HIGH as GPIO_HIGH,
-    BOARD as GPIO_BOARD,
-    OUT as GPIO_OUT,
-    IN as GPIO_IN,
-    PUD_DOWN as GPIO_PUD_DOWN,
-    PUD_UP as GPIO_PUD_UP,
-    RPI_INFO as GPIO_RPI_INFO,
-)
-
-# pylint: disable=no-name-in-module
-from RPi.GPIO import (
-    cleanup as GPIO_cleanup,
-    setup as GPIO_setup,
-    input as GPIO_input,
-    output as GPIO_output,
-    setmode as GPIO_setmode,
-    setwarnings as GPIO_setwarnings,
-)
-from cleep.exception import (
-    InvalidParameter,
-    Unauthorized,
-    MissingParameter,
-    CommandError,
-)
 from cleep.core import CleepModule
+from cleep.exception import (
+    CommandError,
+    InvalidParameter,
+    MissingParameter,
+    Unauthorized,
+)
+
+# pylint: disable=no-name-in-module
+# pylint: disable=no-name-in-module
+from RPi.GPIO import BOARD as GPIO_BOARD
+from RPi.GPIO import HIGH as GPIO_HIGH
+from RPi.GPIO import IN as GPIO_IN
+from RPi.GPIO import LOW as GPIO_LOW
+from RPi.GPIO import OUT as GPIO_OUT
+from RPi.GPIO import PUD_DOWN as GPIO_PUD_DOWN
+from RPi.GPIO import PUD_UP as GPIO_PUD_UP
+from RPi.GPIO import RPI_INFO as GPIO_RPI_INFO
+from RPi.GPIO import cleanup as GPIO_cleanup
+from RPi.GPIO import input as GPIO_input
+from RPi.GPIO import output as GPIO_output
+from RPi.GPIO import setmode as GPIO_setmode
+from RPi.GPIO import setup as GPIO_setup
+from RPi.GPIO import setwarnings as GPIO_setwarnings
 
 __all__ = ["Gpios"]
 
@@ -180,13 +176,15 @@ class Gpios(CleepModule):
     MODULE_VERSION = "1.3.0"
     MODULE_DEPS = []
     MODULE_DESCRIPTION = "Configure your raspberry pins"
-    MODULE_LONGDESCRIPTION = "Gives you access to raspberry pins to configure your inputs/ouputs as you wish quickly and easily."
+    MODULE_LONGDESCRIPTION = (
+        "Gives you access to raspberry pins to configure your inputs/outputs " "as you wish quickly and easily."
+    )
     MODULE_TAGS = ["gpios", "inputs", "outputs"]
     MODULE_CATEGORY = "DRIVER"
-    MODULE_URLINFO = "https://github.com/tangb/cleepmod-gpios"
-    MODULE_URLHELP = "https://github.com/tangb/cleepmod-gpios/wiki"
+    MODULE_URLINFO = "https://github.com/CleepDevice/cleepapp-gpios"
+    MODULE_URLHELP = "https://github.com/CleepDevice/cleepapp-gpios/wiki"
     MODULE_URLSITE = None
-    MODULE_URLBUGS = "https://github.com/tangb/cleepmod-gpios/issues"
+    MODULE_URLBUGS = "https://github.com/CleepDevice/cleepapp-gpios/issues"
 
     MODULE_CONFIG_FILE = "gpios.conf"
 
@@ -436,10 +434,7 @@ class Gpios(CleepModule):
         Args:
             device (dict): device data
         """
-        self.logger.debug(
-            'Launch input watcher for device "%s" (inverted=%s)'
-            % (device["uuid"], device["inverted"])
-        )
+        self.logger.debug('Launch input watcher for device "%s" (inverted=%s)' % (device["uuid"], device["inverted"]))
         level = GPIO_HIGH if device.get("inverted", False) else GPIO_LOW
         watcher = GpioInputWatcher(
             device["pin"],
@@ -528,7 +523,10 @@ class Gpios(CleepModule):
 
     def _reconfigure_gpio(self, device):
         """
-        Reconfigure specified gpio. A reconfiguration consists of stopping watcher and launch it again with new parameters
+        Reconfigure specified gpio after an update.
+
+        Inputs: stop watcher and launch it again with new parameters.
+        Outputs: re-apply pin level for inverted/keep changes (never start an input watcher).
 
         Args:
             device (dict): device data
@@ -536,13 +534,18 @@ class Gpios(CleepModule):
         Returns:
             True if gpio reconfigured successfully, False otherwise
         """
-        # stop watcher
         deconfigured = self._deconfigure_gpio(device)
         if not deconfigured:
             return False
 
-        # launch new watcher
-        self.__launch_input_watcher(device)
+        if device["mode"] == self.MODE_INPUT:
+            self.__launch_input_watcher(device)
+        elif device["mode"] == self.MODE_OUTPUT:
+            # Re-drive the pin so inverted changes take effect immediately.
+            if device.get("on"):
+                self.turn_on(device["uuid"])
+            else:
+                self.turn_off(device["uuid"])
         return True
 
     def _deconfigure_gpio(self, device):
@@ -561,10 +564,11 @@ class Gpios(CleepModule):
 
         # get watcher
         if device["uuid"] not in self._input_watchers:
+            # Nothing running — still OK to reconfigure (e.g. watcher never started).
             self.logger.debug('No gpio watcher found for device "%s"' % device)
-            return False
+            return True
 
-        # stop and launch again watcher
+        # stop watcher
         self._input_watchers[device["uuid"]].stop()
         del self._input_watchers[device["uuid"]]
 
@@ -806,8 +810,7 @@ class Gpios(CleepModule):
             found_gpio = self._search_device("gpio", gpio)
             if found_gpio is not None and found_gpio["subtype"] != usage:
                 raise InvalidParameter(
-                    'Gpio "%s" is already reserved for "%s" usage'
-                    % (found_gpio["gpio"], found_gpio["subtype"])
+                    'Gpio "%s" is already reserved for "%s" usage' % (found_gpio["gpio"], found_gpio["subtype"])
                 )
             if found_gpio is not None and found_gpio["subtype"] == usage:
                 return found_gpio
@@ -952,16 +955,12 @@ class Gpios(CleepModule):
                     "type": str,
                     "validators": [
                         {
-                            "validator": lambda val: val
-                            in self.get_raspi_gpios().keys(),
-                            "message": 'Gpio "%s" does not exist for this raspberry pi'
-                            % gpio,
+                            "validator": lambda val: val in self.get_raspi_gpios().keys(),
+                            "message": 'Gpio "%s" does not exist for this raspberry pi' % gpio,
                         },
                         {
-                            "validator": lambda val: self._search_device("gpio", gpio)
-                            is None,
-                            "message": 'Gpio "%s" is already used by other application'
-                            % gpio,
+                            "validator": lambda val: self._search_device("gpio", gpio) is None,
+                            "message": 'Gpio "%s" is already used by other application' % gpio,
                         },
                     ],
                 },
@@ -1123,10 +1122,7 @@ class Gpios(CleepModule):
         if device is None:
             raise CommandError("Device not found")
         if device["mode"] != self.MODE_OUTPUT:
-            raise CommandError(
-                'Gpio "%s" configured as "%s" cannot be turned on'
-                % (device["gpio"], device["mode"])
-            )
+            raise CommandError('Gpio "%s" configured as "%s" cannot be turned on' % (device["gpio"], device["mode"]))
 
         # turn on output
         self.logger.debug("Turn on GPIO %s" % device["gpio"])
@@ -1142,7 +1138,8 @@ class Gpios(CleepModule):
 
         # broadcast event
         self.gpios_gpio_on.send(
-            params={"gpio": device["gpio"], "init": False}, device_id=device_uuid
+            params={"gpio": device["gpio"], "init": False, "on": True},
+            device_id=device_uuid,
         )
 
         return True
@@ -1164,10 +1161,7 @@ class Gpios(CleepModule):
         if device is None:
             raise CommandError("Device not found")
         if device["mode"] != self.MODE_OUTPUT:
-            raise CommandError(
-                'Gpio "%s" configured as "%s" cannot be turned off'
-                % (device["gpio"], device["mode"])
-            )
+            raise CommandError('Gpio "%s" configured as "%s" cannot be turned off' % (device["gpio"], device["mode"]))
 
         # turn off output
         self.logger.debug("Turn off GPIO %s" % device["gpio"])
@@ -1183,7 +1177,12 @@ class Gpios(CleepModule):
 
         # broadcast event
         self.gpios_gpio_off.send(
-            params={"gpio": device["gpio"], "init": False, "duration": 0},
+            params={
+                "gpio": device["gpio"],
+                "init": False,
+                "duration": 0,
+                "on": False,
+            },
             device_id=device_uuid,
         )
 
@@ -1207,10 +1206,7 @@ class Gpios(CleepModule):
         if device is None:
             raise CommandError("Device not found")
         if device["mode"] == self.MODE_RESERVED:
-            raise CommandError(
-                'Gpio "%s" configured as "%s" cannot be checked'
-                % (device["gpio"], device["mode"])
-            )
+            raise CommandError('Gpio "%s" configured as "%s" cannot be checked' % (device["gpio"], device["mode"]))
 
         return device["on"]
 

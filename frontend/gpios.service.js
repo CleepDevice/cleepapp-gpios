@@ -4,17 +4,16 @@
  */
 angular
 .module('Cleep')
-.service('gpiosService', ['$q', '$rootScope', 'rpcService', 'cleepService',
-function($q, $rootScope, rpcService, cleepService) {
+.service('gpiosService', ['$q', 'rpcService', 'cleepService',
+function($q, rpcService, cleepService) {
     var self = this;
-    
+
     /**
      * Init module devices
      */
     self.initDevices = function(devices) {
-        for( var uuid in devices ) {
-            // change current color if gpio is on
-            if( devices[uuid].on ) {
+        for (var uuid in devices) {
+            if (devices[uuid].on) {
                 devices[uuid].__widget.mdcolors = '{background:"default-accent-400"}';
             }
         }
@@ -44,22 +43,37 @@ function($q, $rootScope, rpcService, cleepService) {
     };
 
     /**
+     * Reload module config + devices after a mutation
+     */
+    self.__reloadAfterChange = function() {
+        return $q.all([
+            cleepService.reloadModuleConfig('gpios'),
+            cleepService.reloadDevices(),
+        ]);
+    };
+
+    /**
      * Add new gpio
      */
     self.addGpio = function(name, gpio, mode, keep, inverted) {
-        return rpcService.sendCommand('add_gpio', 'gpios', {'name':name, 'gpio':gpio, 'mode':mode, 'keep':keep, 'inverted':inverted})
-            .then(function(resp) {
-                return $q.all(cleepService.reloadModuleConfig('gpios'), cleepService.reloadDevices());
-            })
+        return rpcService.sendCommand('add_gpio', 'gpios', {
+            name: name,
+            gpio: gpio,
+            mode: mode,
+            keep: keep,
+            inverted: inverted,
+        }).then(function() {
+            return self.__reloadAfterChange();
+        });
     };
 
     /**
      * Delete gpio
      */
     self.deleteGpio = function(uuid) {
-        return rpcService.sendCommand('delete_gpio', 'gpios', {'device_uuid':uuid})
-            .then(function(resp) {
-                return $q.all(cleepService.reloadModuleConfig('gpios'), cleepService.reloadDevices());
+        return rpcService.sendCommand('delete_gpio', 'gpios', {device_uuid: uuid})
+            .then(function() {
+                return self.__reloadAfterChange();
             });
     };
 
@@ -67,24 +81,27 @@ function($q, $rootScope, rpcService, cleepService) {
      * Update device
      */
     self.updateGpio = function(uuid, name, keep, inverted) {
-        return rpcService.sendCommand('update_gpio', 'gpios', {'device_uuid':uuid, 'name':name, 'keep':keep, 'inverted':inverted})
-            .then(function(resp) {
-                return $q.all(cleepService.reloadModuleConfig('gpios'), cleepService.reloadDevices());
-            });
+        return rpcService.sendCommand('update_gpio', 'gpios', {
+            device_uuid: uuid,
+            name: name,
+            keep: keep,
+            inverted: inverted,
+        }).then(function() {
+            return self.__reloadAfterChange();
+        });
     };
 
     /**
      * Turn on specified gpio
      */
     self.turnOn = function(uuid) {
-        return rpcService.sendCommand('turn_on', 'gpios', {'device_uuid':uuid});
+        return rpcService.sendCommand('turn_on', 'gpios', {device_uuid: uuid});
     };
 
     /**
      * Turn off specified gpio
      */
     self.turnOff = function(uuid) {
-        return rpcService.sendCommand('turn_off', 'gpios', {'device_uuid':uuid});
+        return rpcService.sendCommand('turn_off', 'gpios', {device_uuid: uuid});
     };
 }]);
-

@@ -6,7 +6,7 @@
  *  - selected-gpios (array): Gpios user selection. Provided value must be an array of gpios with custom label.
  *                            Selected gpio is filled in gpio attribute.
  *
- *                            Ex: [ { gpio: undefined, label: 'sensor pin1' }, { gpio: 'GPIO12', label: 'sensor pin2'} ]
+ *                            Ex: [ { gpio: undefined, label: 'sensor pin1' }, { gpio: 'GPIO12', label: 'sensor pin2'} ]
  *
  *                            You can see in above example 2nd gpio is pre-selected with GPIO12.
  *                            Labels are displayed on component bottom (with automatic color) to help user.
@@ -101,7 +101,7 @@ angular
         selectedGpios: '<',
         readonly: '<?',
     },
-    controller: function (gpiosService, cleepService, $scope) {
+    controller: function(gpiosService, cleepService, $scope) {
         const ctrl = this;
         ctrl.countPins = 0;
         ctrl.selectedPins = {};
@@ -113,39 +113,48 @@ angular
         ctrl.colors = ['#FFEB3B', '#2196F3', '#4CAF50', '#CDDC39', '#FF5722', '#607D8B', '#795548', '#00BCD4', '#FF80AB', '#009688'];
         ctrl.boardRevision = 3;
         ctrl.currentIndex = -1;
+        ctrl.currentLabel = '';
+        ctrl._offRefresh = null;
 
-        ctrl.$onInit = function () {
+        ctrl.$onInit = function() {
             cleepService.getModuleConfig('gpios')
-                .then((config)=> {
+                .then(function(config) {
                     ctrl.boardRevision = config.revision;
                 });
+            ctrl._offRefresh = $scope.$on('refresh-gpios', function() {
+                ctrl.updatePinsUsage().then(function() { ctrl.prepareComponent(); });
+            });
         };
 
-        ctrl.$onChanges = function (changes) {
-            if (changes.selectedGpios?.currentValue) {
-                ctrl.maxPins = changes.selectedGpios.currentValue.length;
-                ctrl.updatePinsUsage().then(() => ctrl.prepareComponent());
+        ctrl.$onDestroy = function() {
+            if (typeof ctrl._offRefresh === 'function') {
+                ctrl._offRefresh();
+                ctrl._offRefresh = null;
             }
         };
 
-        $scope.$on('refresh-gpios', () => {
-            ctrl.updatePinsUsage().then(() => ctrl.prepareComponent());
-        });
+        ctrl.$onChanges = function(changes) {
+            if (changes.selectedGpios && changes.selectedGpios.currentValue) {
+                ctrl.maxPins = changes.selectedGpios.currentValue.length;
+                ctrl.updatePinsUsage().then(function() { ctrl.prepareComponent(); });
+            }
+        };
 
-        ctrl.updatePinsUsage = function () {
+        ctrl.updatePinsUsage = function() {
             return gpiosService.getPinsUsage()
                 .then(function(pins) {
                     const evens = [];
                     const odds = [];
+                    const data = (pins && pins.data) || {};
 
-                    for( pinNumber in pins.data ) {
-                        if( pinNumber % 2 ) {
-                            ctrl.__fillGpios(odds, pinNumber, pins.data[pinNumber]);
-
+                    Object.keys(data).forEach(function(pinNumber) {
+                        const number = parseInt(pinNumber, 10);
+                        if (number % 2) {
+                            ctrl.__fillGpios(odds, number, data[pinNumber]);
                         } else {
-                            ctrl.__fillGpios(evens, pinNumber, pins.data[pinNumber]);
+                            ctrl.__fillGpios(evens, number, data[pinNumber]);
                         }
-                    }
+                    });
                     evens.reverse();
                     odds.reverse();
 
@@ -156,23 +165,22 @@ angular
                 });
         };
 
-        ctrl.prepareComponent = function () {
+        ctrl.prepareComponent = function() {
             const pinInfos = [];
-            for (const [index, selectedGpio] of ctrl.selectedGpios.entries()) {
+            ctrl.selectedPins = {};
+            ctrl.countPins = 0;
+
+            (ctrl.selectedGpios || []).forEach(function(selectedGpio, index) {
                 if (selectedGpio.gpio) {
-                    // set pin that is already configured
-                    ctrl.selectedPins[selectedGpio.gpio] = null;
+                    ctrl.selectedPins[selectedGpio.gpio] = true;
                     ctrl.countPins++;
                 }
-
-                // add infos for pin
                 pinInfos.push({
                     label: selectedGpio.label,
-                    color: ctrl.colors[index],
+                    color: ctrl.colors[index % ctrl.colors.length],
                 });
-            }
+            });
 
-            ctrl.countPins = 0;
             ctrl.pinInfos = pinInfos;
             ctrl.searchNextGpioToConfigure();
         };
@@ -184,51 +192,26 @@ angular
 
             if (pin.gpio && !pin.assigned) {
                 if (pin.selected) {
-                    // unselect pin
+                    delete ctrl.selectedPins[pin.name];
 
-                    // delete entry in selected pin list
-                    if (pin.pin in ctrl.selectedPins) {
-                        delete ctrl.selectedPins[pin.pin];
-                    }
-
-                    // remove configuration in component parameter
-                    for (let i=0; i<ctrl.selectedGpios.length; i++) {
+                    for (let i = 0; i < ctrl.selectedGpios.length; i++) {
                         if (ctrl.selectedGpios[i].gpio === pin.name) {
                             ctrl.selectedGpios[i].gpio = null;
                             break;
                         }
                     }
 
-                    // unselect pin in widget
-                    pin.selected = !pin.selected;
-
-                    // and remove selected color
+                    pin.selected = false;
                     pin.color = null;
-
-                    // finally decrease number of selected pins
                     ctrl.countPins--;
-                } else {
-                    // select pin
-
-                    // is max number of selected pins already reached?
-                    if (ctrl.countPins < ctrl.maxPins) {
-                        // max not reached yet
-                        // add new entry in selected pin list
-                        ctrl.selectedPins[pin.pin] = null;
-
-                        // add configuration in component parameter
-                        ctrl.selectedGpios[ctrl.currentIndex].gpio = pin.name;
-
-                        // select pin and update color
-                        pin.selected = !pin.selected;
-                        pin.color = ctrl.pinInfos[ctrl.currentIndex].color;
-
-                        // finally incrase number of selected pins
-                        ctrl.countPins++;
-                    }
+                } else if (ctrl.countPins < ctrl.maxPins) {
+                    ctrl.selectedPins[pin.name] = true;
+                    ctrl.selectedGpios[ctrl.currentIndex].gpio = pin.name;
+                    pin.selected = true;
+                    pin.color = ctrl.pinInfos[ctrl.currentIndex].color;
+                    ctrl.countPins++;
                 }
 
-                // search next gpio to configure
                 ctrl.searchNextGpioToConfigure();
             }
         };
@@ -243,8 +226,7 @@ angular
 
             if (name) {
                 let found = -1;
-                // it's a gpio search if it's current specified configuration
-                for (let i=0; i<ctrl.selectedGpios.length; i++) {
+                for (let i = 0; i < ctrl.selectedGpios.length; i++) {
                     if (ctrl.selectedGpios[i].gpio === name) {
                         found = i;
                         break;
@@ -252,15 +234,10 @@ angular
                 }
 
                 if (found >= 0) {
-                    // current pin is part of current configuration, so disabled assignment
-                    // but enable selected flag
+                    // Current pin is part of this dialog selection: show selected, allow toggle.
                     assigned = false;
                     selected = true;
-                    color = ctrl.pinInfos[found].color;
-                } else {
-                    // pin is really already assigned else where, keep parameter assigned value
-                    // and disable selected flag
-                    selected = false;
+                    color = ctrl.pinInfos[found] ? ctrl.pinInfos[found].color : null;
                 }
             }
 
@@ -283,26 +260,25 @@ angular
          * Fill specified accumulator with pins configs
          */
         ctrl.__fillGpios = function(acc, pinNumber, pinData) {
+            if (!pinData || !pinData.label) {
+                return;
+            }
             if (pinData.label.startsWith('GPIO')) {
-                // save gpio configuration
-                const data = ctrl.__getPinData(pinNumber, true, false, false, false, false, pinData.gpio.assigned, pinData.gpio.owner, pinData.label);
+                const data = ctrl.__getPinData(
+                    pinNumber, true, false, false, false, false,
+                    pinData.gpio && pinData.gpio.assigned,
+                    pinData.gpio && pinData.gpio.owner,
+                    pinData.label
+                );
                 acc.push(data);
-            } else if (pinData.label==='5V') {
-                // save 5v pin
-                const data = ctrl.__getPinData(pinNumber, false, true, false, false, false, null, null, null);
-                acc.push(data);
-            } else if (pinData.label==='3.3V') {
-                // save 3.3v pin
-                const data = ctrl.__getPinData(pinNumber, false, false, true, false, false, null, null, null);
-                acc.push(data);
-            } else if (pinData.label==='DNC') {
-                // save do not connect pin
-                const data = ctrl.__getPinData(pinNumber, false, false, false, true, false, null, null, null);
-                acc.push(data);
-            } else if (pinData.label==='GND') {
-                // save gnd pin
-                const data = ctrl.__getPinData(pinNumber, false, false, false, false, true, null, null, null);
-                acc.push(data);
+            } else if (pinData.label === '5V') {
+                acc.push(ctrl.__getPinData(pinNumber, false, true, false, false, false, null, null, null));
+            } else if (pinData.label === '3.3V') {
+                acc.push(ctrl.__getPinData(pinNumber, false, false, true, false, false, null, null, null));
+            } else if (pinData.label === 'DNC') {
+                acc.push(ctrl.__getPinData(pinNumber, false, false, false, true, false, null, null, null));
+            } else if (pinData.label === 'GND') {
+                acc.push(ctrl.__getPinData(pinNumber, false, false, false, false, true, null, null, null));
             }
         };
 
@@ -312,7 +288,7 @@ angular
          */
         ctrl.searchNextGpioToConfigure = function() {
             var found = false;
-            for (let i=0; i<ctrl.selectedGpios.length; i++) {
+            for (let i = 0; i < (ctrl.selectedGpios || []).length; i++) {
                 if (!ctrl.selectedGpios[i].gpio) {
                     ctrl.currentIndex = i;
                     ctrl.currentLabel = ctrl.selectedGpios[ctrl.currentIndex].label;
@@ -324,8 +300,6 @@ angular
             if (!found) {
                 ctrl.currentLabel = 'All GPIOs are configured';
             }
-        }
-
+        };
     },
 });
-

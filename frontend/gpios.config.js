@@ -16,7 +16,8 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
         self.keep = false;
         self.inverted = false;
         self.gpioUpdate = false;
-        self.selectedGpios = [{gpio:null, 'label':'wire'}];
+        self.selectedGpios = [{gpio: null, label: 'wire'}];
+        self._unsubscribers = [];
 
         self.$onInit = function() {
             cleepService.getModuleConfig('gpios')
@@ -24,7 +25,6 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
                     self.raspiGpios = config.raspi_gpios;
                 });
 
-            // add module actions to fabButton
             var actions = [{
                 icon: 'plus',
                 callback: self.openAddDialog,
@@ -33,21 +33,33 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
             $rootScope.$broadcast('enableFab', actions);
         };
 
+        self.$onDestroy = function() {
+            (self._unsubscribers || []).forEach(function(off) {
+                if (typeof off === 'function') {
+                    off();
+                }
+            });
+            self._unsubscribers = [];
+        };
+
         self._resetValues = function() {
             self.name = '';
-            self.selectedGpios = [{gpio:null, 'label':'wire'}];
+            self.selectedGpios = [{gpio: null, label: 'wire'}];
             self.mode = 'input';
             self.keep = false;
             self.inverted = false;
         };
 
         self.closeDialog = function() {
-            // check values
-            if (self.name.length === 0) {
-                toast.error('All fields are required');
-            } else {
-                $mdDialog.hide();
+            if (!self.name || !self.name.length) {
+                toast.error('Please fill the gpio name');
+                return;
             }
+            if (!self.gpioUpdate && (!self.selectedGpios[0] || !self.selectedGpios[0].gpio)) {
+                toast.error('Please select a gpio pin');
+                return;
+            }
+            $mdDialog.hide();
         };
 
         self.cancelDialog = function() {
@@ -64,12 +76,18 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
                 fullscreen: true
             });
         };
-        
+
         self.openAddDialog = function() {
             self.gpioUpdate = false;
             self._openDialog()
                 .then(function() {
-                    return gpiosService.addGpio(self.name, self.selectedGpios[0].gpio, self.mode, self.keep, self.inverted);
+                    return gpiosService.addGpio(
+                        self.name,
+                        self.selectedGpios[0].gpio,
+                        self.mode,
+                        self.keep,
+                        self.inverted
+                    );
                 })
                 .then(function() {
                     toast.success('Gpio added');
@@ -77,21 +95,24 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
                 .finally(function() {
                     self._resetValues();
                 });
-        }; 
+        };
 
         self.openUpdateDialog = function(device) {
-            // set editor's value
             self.name = device.name;
-            self.selectedGpios = [{gpio:device.gpio, label:'gpio'}];
+            self.selectedGpios = [{gpio: device.gpio, label: 'gpio'}];
             self.mode = device.mode;
             self.keep = device.keep;
             self.inverted = device.inverted;
 
-            // open dialog
             self.gpioUpdate = true;
             self._openDialog()
                 .then(function() {
-                    return gpiosService.updateGpio(device.uuid, self.name, self.keep, self.inverted);
+                    return gpiosService.updateGpio(
+                        device.uuid,
+                        self.name,
+                        self.keep,
+                        self.inverted
+                    );
                 })
                 .then(function() {
                     toast.success('Gpio updated');
@@ -111,43 +132,54 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
                 });
         };
 
-        $rootScope.$watchCollection(
-            () => cleepService.devices,
-            (newDevices) => {
+        self._unsubscribers.push($rootScope.$watchCollection(
+            function() { return cleepService.devices; },
+            function(newDevices) {
                 if (Object.keys(newDevices || {}).length) {
                     self.devices = newDevices
-                        .filter((device) => device.module === 'gpios')
-                        .map((device) => ({
-                            icon: 'video-input-component',
-                            title: self.getDeviceTitle(device),
-                            subtitle: self.getDeviceSubtitle(device),
-                            clicks: [
-                                {
-                                    icon: 'pencil',
-                                    tooltip: (device.owner === 'gpios' ? 'Edit' : 'Gpios app is not owner of the gpio'),
-                                    disabled: device.owner !== 'gpios',
-                                    click: self.openUpdateDialog,
-                                    meta: { device },
-                                },
-                                {
-                                    icon: 'delete',
-                                    tooltip: (device.owner === 'gpios' ? 'Delete' : 'Gpios app is not owner of the gpio'),
-                                    disabled: device.owner !== 'gpios',
-                                    click: self.openDeleteDialog,
-                                    meta: { device },
-                                }
-                            ],
-                        }));
+                        .filter(function(device) { return device.module === 'gpios'; })
+                        .map(function(device) {
+                            return {
+                                icon: 'video-input-component',
+                                title: self.getDeviceTitle(device),
+                                subtitle: self.getDeviceSubtitle(device),
+                                clicks: [
+                                    {
+                                        icon: 'pencil',
+                                        tooltip: (device.owner === 'gpios'
+                                            ? 'Edit'
+                                            : 'Gpios app is not owner of the gpio'),
+                                        disabled: device.owner !== 'gpios',
+                                        click: self.openUpdateDialog,
+                                        meta: { device: device },
+                                    },
+                                    {
+                                        icon: 'delete',
+                                        tooltip: (device.owner === 'gpios'
+                                            ? 'Delete'
+                                            : 'Gpios app is not owner of the gpio'),
+                                        disabled: device.owner !== 'gpios',
+                                        click: self.openDeleteDialog,
+                                        meta: { device: device },
+                                    }
+                                ],
+                            };
+                        });
+                } else {
+                    self.devices = [];
                 }
-            },
-        );
+            }
+        ));
 
-        self.getDeviceTitle = function (device) {
+        self.getDeviceTitle = function(device) {
             return '<strong>' + device.name + '</strong>: current value ' + (device.on ? 'ON' : 'OFF');
         };
 
-        self.getDeviceSubtitle = function (device) {
-            return 'Gpio: ' + device.gpio + ', mode: ' + device.mode + ', save state: ' + device.keep + ', inverted: ' + device.inverted;
+        self.getDeviceSubtitle = function(device) {
+            return 'Gpio: ' + device.gpio
+                + ', mode: ' + device.mode
+                + ', save state: ' + device.keep
+                + ', inverted: ' + device.inverted;
         };
     };
 
@@ -159,4 +191,3 @@ function($rootScope, gpiosService, cleepService, toast, confirm, $mdDialog) {
         controllerAs: 'gpiosCtl',
     };
 }]);
-

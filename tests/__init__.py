@@ -1,2 +1,1 @@
-__all__ = ['TestGpios', 'TestGpioInputWatcher']
-
+__all__ = ["TestGpios", "TestGpioInputWatcher"]
