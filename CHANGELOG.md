@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Install deps by board revision encoding: `RPi.GPIO` on legacy (Pi 1) boards, `rpi-lgpio` (+ `python3-lgpio`) on bitfield boards (Pi 2+)
+- `preinst.json` removes the conflicting GPIO package before `postinst` installs the right one (upgrade-safe)
+
 ### Fixed
 
 - Update gpio on an **output** no longer starts an input watcher (pin was polled incorrectly after edit)
