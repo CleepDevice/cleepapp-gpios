@@ -7,6 +7,7 @@
   ],
   "pip": [
     "rpi-lgpio",
-    "lgpio"
+    "lgpio",
+    "RPi.GPIO"
   ]
 }

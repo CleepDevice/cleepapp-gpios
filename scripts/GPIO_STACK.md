@@ -4,6 +4,10 @@ Cleep OS and CI still run **Raspberry Pi OS Bullseye**. On Bullseye the Debian
 pair `python3-lgpio` + `python3-rpi-lgpio` is **not available**, so this app
 installs **pip `RPi.GPIO==0.7.1`** only (see `postinst.json` / `preinst.json`).
 
+CI images may already ship a distutils `RPi.GPIO 0.7.0` that pip cannot
+uninstall; `update` InstallManifest installs with `--ignore-installed` so the
+pin overlays cleanly.
+
 That is a **temporary camp**. The intended modern stack is lgpio (maintained)
 behind the `RPi.GPIO` API via the rpi-lgpio shim. App code already imports
 `RPi.GPIO` and must keep doing so.

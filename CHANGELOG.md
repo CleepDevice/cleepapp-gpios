@@ -12,6 +12,7 @@
 - Pin picker: consistent selection keys, null-safe pin data, deregister `refresh-gpios` / devices watchers on destroy
 - Empty devices list clears the UI (no stale rows)
 - GPIO install stays one camp: pip `RPi.GPIO==0.7.1`. `preinst` purges Debian `python3-rpi.gpio` / `python3-lgpio` / `python3-rpi-lgpio` and pip `lgpio` / `rpi-lgpio` so they are not mixed in. Bullseye (CI and current Cleep OS) has no `python3-lgpio` pair; migrate to apt `python3-lgpio` + `python3-rpi-lgpio` on Bookworm — see `scripts/GPIO_STACK.md`
+- `preinst` also uninstalls pip `RPi.GPIO` before postinst pin (pairs with `update` InstallManifest `--ignore-installed` for image-baked distutils `0.7.0`)
 
 ### Changed
 
