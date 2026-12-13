@@ -1,37 +1,12 @@
 {
   "version": 1,
   "apt": [
-    {
-      "pkg": "python3-rpi.gpio",
-      "requires": {
-        "rpi_revision_encoding": "bitfield"
-      }
-    },
-    {
-      "pkg": "python3-rpi-lgpio",
-      "requires": {
-        "rpi_revision_encoding": "legacy"
-      }
-    },
-    {
-      "pkg": "python3-lgpio",
-      "requires": {
-        "rpi_revision_encoding": "legacy"
-      }
-    }
+    "python3-rpi.gpio",
+    "python3-rpi-lgpio",
+    "python3-lgpio"
   ],
   "pip": [
-    {
-      "pkg": "RPi.GPIO",
-      "requires": {
-        "rpi_revision_encoding": "bitfield"
-      }
-    },
-    {
-      "pkg": "rpi-lgpio",
-      "requires": {
-        "rpi_revision_encoding": "legacy"
-      }
-    }
+    "rpi-lgpio",
+    "lgpio"
   ]
 }

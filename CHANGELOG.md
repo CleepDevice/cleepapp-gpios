@@ -1,11 +1,6 @@
 # Changelog
 
-## [Unreleased]
-
-### Changed
-
-- Install deps by board revision encoding: `RPi.GPIO` on legacy (Pi 1) boards, `rpi-lgpio` (+ `python3-lgpio`) on bitfield boards (Pi 2+)
-- `preinst.json` removes the conflicting GPIO package before `postinst` installs the right one (upgrade-safe)
+## [2.0.0] - 2026-12-13
 
 ### Fixed
 
@@ -16,14 +11,16 @@
 - Dialog: remove duplicate dead `gpios-pins-component` + debug `{{$ctrl.config.raspi_gpios}}` leftover
 - Pin picker: consistent selection keys, null-safe pin data, deregister `refresh-gpios` / devices watchers on destroy
 - Empty devices list clears the UI (no stale rows)
+- GPIO install stays one camp: pip `RPi.GPIO==0.7.1`. `preinst` purges Debian `python3-rpi.gpio` / `python3-lgpio` / `python3-rpi-lgpio` and pip `lgpio` / `rpi-lgpio` so they are not mixed in. Bullseye (CI and current Cleep OS) has no `python3-lgpio` pair; migrate to apt `python3-lgpio` + `python3-rpi-lgpio` on Bookworm — see `scripts/GPIO_STACK.md`
 
 ### Changed
 
 - Tooling parity with mandatory apps: `pyproject.toml` (black/isort), `.pre-commit-config.yaml`, `.codacy.yml`, leaner `.gitignore`, pytest warning filter
-- Install scripts: `postinst.json` / `postuninst.json` (pip `RPi.GPIO==0.7.1`); drop legacy `.sh`
+- Install scripts: `preinst.json` / `postinst.json` / `postuninst.json`; drop legacy `.sh`
 - Module URLs point to `CleepDevice/cleepapp-gpios`; typo `ouputs` → `outputs`
 - Remove unused legacy `gpio.widget.js` / `.html` (widgets come from `desc.json`)
 - Dialog: Cancel action + clearer validation toasts
+- Install pip `RPi.GPIO==0.7.1`; `preinst` purges the other GPIO camp so deb and pip stacks are not installed together
 
 ## [1.3.0] - 2025-11-11
 

@@ -14,7 +14,8 @@ from cleep.exception import (
     Unauthorized,
 )
 
-# pylint: disable=no-name-in-module
+# Temporary Bullseye stack: pip RPi.GPIO. On Bookworm switch to apt
+# python3-lgpio + python3-rpi-lgpio (same import). See scripts/GPIO_STACK.md.
 # pylint: disable=no-name-in-module
 from RPi.GPIO import BOARD as GPIO_BOARD
 from RPi.GPIO import HIGH as GPIO_HIGH
@@ -173,7 +174,7 @@ class Gpios(CleepModule):
     """
 
     MODULE_AUTHOR = "Cleep"
-    MODULE_VERSION = "1.3.0"
+    MODULE_VERSION = "2.0.0"
     MODULE_DEPS = []
     MODULE_DESCRIPTION = "Configure your raspberry pins"
     MODULE_LONGDESCRIPTION = (
