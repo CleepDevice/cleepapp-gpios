@@ -5,11 +5,11 @@ pair `python3-lgpio` + `python3-rpi-lgpio` is **not available**, so this app
 installs **pip `RPi.GPIO==0.7.1`** only (see `postinst.json` / `preinst.json`).
 
 CI / RPi OS Lite ships Debian `python3-rpi.gpio` (= distutils `RPi.GPIO 0.7.0`).
-`update` InstallManifest must:
+`update` InstallManifest (≥2.0.1) must:
 - purge apt packages **one at a time** (unknown Bookworm names must not abort
   purge of `python3-rpi.gpio` on Bullseye);
-- `pip install --ignore-installed` so `RPi.GPIO==0.7.1` can overlay if purge
-  left leftovers.
+- allowlisted `pip_args: ["ignore-installed"]` on the gpios `postinst` pip
+  entry so `RPi.GPIO==0.7.1` can overlay if purge left leftovers.
 
 Push **update** with those fixes before expecting gpios CI install to pass.
 

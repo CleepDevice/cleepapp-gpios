@@ -12,7 +12,7 @@
 - Pin picker: consistent selection keys, null-safe pin data, deregister `refresh-gpios` / devices watchers on destroy
 - Empty devices list clears the UI (no stale rows)
 - GPIO install stays one camp: pip `RPi.GPIO==0.7.1`. `preinst` purges Debian / pip GPIO leftovers; migrate to apt `python3-lgpio` + `python3-rpi-lgpio` on Bookworm — see `scripts/GPIO_STACK.md`
-- Install needs `update` with InstallManifest `--ignore-installed` + per-package apt purge (Bullseye image `python3-rpi.gpio 0.7.0` / distutils blocked `RPi.GPIO==0.7.1`)
+- Install needs `update` ≥2.0.1 with InstallManifest allowlisted `pip_args: ["ignore-installed"]` + per-package apt purge (Bullseye image `python3-rpi.gpio 0.7.0` / distutils blocked `RPi.GPIO==0.7.1`)
 
 ### Changed
 

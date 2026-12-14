@@ -1,6 +1,9 @@
 {
   "version": 1,
   "pip": [
-    "RPi.GPIO==0.7.1"
+    {
+      "pkg": "RPi.GPIO==0.7.1",
+      "pip_args": ["ignore-installed"]
+    }
   ]
 }
